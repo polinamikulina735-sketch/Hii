@@ -1,9 +1,0 @@
-{
-  "appId": "com.personal.streamtracker",
-  "appName": "StreamTracker",
-  "webDir": "www",
-  "server": {
-    "androidScheme": "http",
-    "hostname": "localhost"
-  }
-}
