@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Stream Tracker</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif;-webkit-tap-highlight-color:transparent;user-select:none}
+body{background:#120c14;color:#fff;height:100vh;overflow:hidden;position:relative}
+.screen{position:absolute;inset:0;display:none;flex-direction:column;overflow:hidden}
+.screen.active{display:flex}
+
+/* Заставка загрузки */
+#splash{background:radial-gradient(circle at top,#38182f,#120c14 75%);align-items:center;justify-content:center;gap:20px;z-index:50}
+.petal{position:absolute;width:12px;height:12px;background:#ff85b3;border-radius:12px 0 12px 0;opacity:.75;animation:fall 4s linear infinite;pointer-events:none}
+@keyframes fall{0%{transform:translateY(-10vh) rotate(0deg)}100%{transform:translateY(110vh) rotate(360deg)}}
+.loader-ring{width:84px;height:84px;border-radius:50%;border:4px solid rgba(255,105,180,.2);border-top-color:#ff69b4;border-right-color:#ffb7d5;animation:spin 1.2s linear infinite;box-shadow:0 0 25px rgba(255,105,180,.4)}
+@keyframes spin{100%{transform:rotate(360deg)}}
+.bar-wrap{width:220px;height:10px;background:#261724;border-radius:99px;overflow:hidden;border:1px solid #ff69b4}
+.bar-fill{height:100%;width:0%;background:linear-gradient(90deg,#ff4f9a,#ffb7d5);transition:width .15s}
+
+/* Главный экран выбора */
+#home{background:radial-gradient(circle at top,#2b1325,#120c14 80%);padding:16px}
+.top-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.app-title{font-size:20px;font-weight:800;color:#ffb7d5;text-shadow:0 0 12px rgba(255,105,180,.5)}
+.add-box{display:flex;gap:8px;margin-bottom:14px}
+.add-box input{flex:1;background:#1f131d;border:1.5px solid #ff69b4;border-radius:12px;padding:10px 12px;color:#fff;font-size:14px;outline:none}
+.add-box button{background:linear-gradient(135deg,#ff4f9a,#ff85b3);border:none;border-radius:12px;padding:0 16px;color:#fff;font-weight:800;font-size:18px}
+.cards{display:flex;flex-direction:column;gap:12px;overflow-y:auto;max-height:48vh}
+.s-card{background:rgba(36,20,33,.9);border:2px solid #ff69b4;border-radius:18px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;box-shadow:0 0 16px rgba(255,105,180,.2)}
+.s-left{display:flex;align-items:center;gap:12px}
+.s-ava{width:46px;height:46px;border-radius:50%;background:linear-gradient(135deg,#ff4f9a,#ffb7d5);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;color:#1a0d16}
+.s-name{font-size:17px;font-weight:800;color:#fff}
+.s-sub{font-size:12px;color:#ff9ec7}
+.s-actions{display:flex;align-items:center;gap:8px}
+.open-btn{background:#ff4f9a;color:#fff;border:none;padding:8px 14px;border-radius:12px;font-weight:700;font-size:13px}
+.del-btn{background:transparent;border:1px solid #ff69b4;color:#ff9ec7;border-radius:10px;padding:6px 9px;font-size:12px}
+
+/* Длинный кот на главном экране */
+.cat-zone{margin-top:auto;margin-bottom:46px;display:flex;flex-direction:column;align-items:center;justify-content:center;touch-action:none}
+.cat-hint{font-size:11px;color:#ff9ec7;opacity:.75;margin-bottom:6px}
+#longCat{transform-origin:left center;transition:transform .25s cubic-bezier(.34,1.56,.64,1);cursor:grab}
+
+/* Экран стримера */
+#detail{background:linear-gradient(180deg,#3b1d32 0%,#1f121c 45%,#120c14 100%);padding:14px}
+.nav-top{display:flex;align-items:center;justify-content:space-between;background:rgba(24,12,21,.92);border:2px solid #ff69b4;border-radius:16px;padding:8px 12px;box-shadow:0 0 15px rgba(255,105,180,.35);margin-bottom:14px}
+.back-btn{background:#2d1626;border:1.5px solid #ff69b4;color:#ffb7d5;padding:6px 12px;border-radius:10px;font-weight:700;font-size:13px}
+.streamer-tag{font-weight:900;font-size:16px;color:#fff;letter-spacing:.5px}
+
+/* Карточки Начало и Конец */
+.time-row{position:relative;height:190px;margin-bottom:10px}
+.t-card{position:absolute;width:47%;background:rgba(255,214,231,.93);color:#c93b76;border:2px solid #ff69b4;border-radius:16px;padding:12px 10px 14px;box-shadow:0 6px 18px rgba(0,0,0,.35);text-align:center}
+.t-start{top:0;left:0}
+.t-end{top:68px;right:0;background:rgba(255,194,220,.93)}
+.t-label{font-weight:800;font-size:17px;margin-bottom:10px;color:#d64582}
+.t-input{width:85%;background:transparent;border:none;border-bottom:3px solid #ff69b4;text-align:center;font-size:21px;font-weight:900;color:#8f1d4e;outline:none;padding-bottom:2px}
+
+/* Интерактивки на уголках */
+.sticker{position:absolute;z-index:10;touch-action:none;cursor:pointer}
+#bowSticker{top:-18px;right:-16px;width:54px;height:54px;transform:rotate(18deg)}
+#sakuraSticker{top:-16px;left:-14px;width:46px;height:46px;transition:transform .2s cubic-bezier(.34,1.56,.64,1)}
+#sakuraSticker.big{transform:scale(1.45)}
+#fangsSticker{top:-20px;right:-14px;width:56px;height:56px}
+.jaw-top,.jaw-bot{transition:transform .12s ease}
+#fangsSticker.bite .jaw-top{transform:translateY(8px)}
+#fangsSticker.bite .jaw-bot{transform:translateY(-8px)}
+#starsSticker{top:-20px;left:-16px;width:58px;height:58px;animation:twinkle 2.2s ease-in-out infinite}
+@keyframes twinkle{0%,100%{opacity:.45;filter:drop-shadow(0 0 4px #ff69b4)}50%{opacity:1;filter:drop-shadow(0 0 14px #ff4f9a)}}
+#bigStar{transform-origin:24px 24px}
+
+/* Окно стрима в розовой рамке */
+.stream-wrap{margin-top:auto;margin-bottom:10px;border:4px solid #ff4f9a;border-radius:20px;overflow:hidden;background:#000;box-shadow:0 0 22px rgba(255,79,154,.45);position:relative;height:230px;transition:all .3s ease}
+.stream-wrap.hidden-box{height:44px}
+.live-overlay{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:space-between;align-items:center;z-index:5;pointer-events:none}
+.live-pill{background:#eb0400;color:#fff;font-size:11px;font-weight:800;padding:3px 9px;border-radius:99px;pointer-events:auto;transition:opacity .2s}
+.live-pill.hide-text{opacity:0}
+.toggle-stream{background:rgba(24,12,21,.85);border:1.5px solid #ff69b4;color:#ffb7d5;font-size:11px;font-weight:700;padding:4px 10px;border-radius:10px;pointer-events:auto}
+iframe{width:100%;height:100%;border:none}
+</style>
+</head>
+<body>
+
+<!-- 1. Заставка загрузки -->
+<div id="splash" class="screen active">
+  <div class="loader-ring"></div>
+  <div style="font-weight:800;font-size:18px;color:#ffb7d5">Загрузка стримов...</div>
+  <div class="bar-wrap"><div class="bar-fill" id="barFill"></div></div>
+  <div id="pct" style="font-size:13px;color:#ff9ec7">0%</div>
+</div>
+
+<!-- 2. Главный экран выбора -->
+<div id="home" class="screen">
+  <div class="top-bar">
+    <div class="app-title">🌸 Выбери стримера</div>
+  </div>
+  <div class="add-box">
+    <input id="newLogin" placeholder="Ник на Twitch (например buster)">
+    <button onclick="addStreamer()">+</button>
+  </div>
+  <div class="cards" id="cardsList"></div>
+
+  <!-- Растягиваемый кот -->
+  <div class="cat-zone" id="catZone">
+    <div class="cat-hint">Потяни котика вправо или влево ↔</div>
+    <svg id="longCat" width="210" height="72" viewBox="0 0 210 72">
+      <!-- Тело кота -->
+      <path d="M22 36 Q18 22 28 20 L34 26 Q42 23 50 26 L56 20 Q64 22 64 30 L175 30 Q198 30 198 44 Q198 54 175 54 L26 54 Q16 54 18 42 Z" fill="#ffffff" stroke="#181526" stroke-width="3.5" stroke-linejoin="round"/>
+      <!-- Лапки и мордочка -->
+      <circle cx="33" cy="40" r="2.2" fill="#181526"/>
+      <circle cx="51" cy="40" r="2.2" fill="#181526"/>
+      <path d="M39 42 Q42 45 45 42" fill="none" stroke="#e07a9a" stroke-width="2" stroke-linecap="round"/>
+      <ellipse cx="27" cy="44" rx="3.5" ry="2" fill="#ffb7d5"/>
+      <ellipse cx="57" cy="44" rx="3.5" ry="2" fill="#ffb7d5"/>
+      <!-- Яблочко на голове -->
+      <path d="M43 10 Q46 3 52 5 Q48 11 43 10 Z" fill="#38b068" stroke="#181526" stroke-width="2"/>
+      <path d="M42 12 C32 9, 29 24, 42 25 C55 24, 52 9, 42 12 Z" fill="#e64848" stroke="#181526" stroke-width="2.5"/>
+    </svg>
+  </div>
+</div>
+
+<!-- 3. Экран выбранного стримера -->
+<div id="detail" class="screen">
+  <div class="nav-top">
+    <button class="back-btn" onclick="goHome()">← Назад</button>
+    <div class="streamer-tag" id="detLogin">drakeoffc</div>
+    <div style="width:60px"></div>
+  </div>
+
+  <div class="time-row">
+    <div class="t-card t-start">
+      <div class="t-label">Начало:</div>
+      <input class="t-input" id="inpStart" value="19:00" onchange="saveTimes()">
+
+      <!-- Бантик для Дрейка (крутится пальцем) -->
+      <svg id="bowSticker" class="sticker" viewBox="0 0 64 64">
+        <path d="M32 32 L10 16 Q6 32 10 48 Z" fill="#ff7eb6" stroke="#c93b76" stroke-width="3"/>
+        <path d="M32 32 L54 16 Q58 32 54 48 Z" fill="#ff7eb6" stroke="#c93b76" stroke-width="3"/>
+        <circle cx="32" cy="32" r="8" fill="#ffb7d5" stroke="#c93b76" stroke-width="3"/>
+      </svg>
+
+      <!-- Клыки для Дипинса (кусают по нажатию) -->
+      <svg id="fangsSticker" class="sticker" viewBox="0 0 64 64" onclick="biteFangs()">
+        <g class="jaw-top">
+          <path d="M12 24 L18 12 L24 24 L32 14 L40 24 L46 12 L52 24 L47 34 L42 25 L32 31 L22 25 L17 34 Z" fill="#ff4f9a" stroke="#ffb7d5" stroke-width="1.5"/>
+        </g>
+        <g class="jaw-bot">
+          <path d="M16 40 L21 31 L26 40 L32 33 L38 40 L43 31 L48 40 L43 52 L32 48 L21 52 Z" fill="#ff4f9a" stroke="#ffb7d5" stroke-width="1.5"/>
+        </g>
+      </svg>
+    </div>
+
+    <div class="t-card t-end">
+      <div class="t-label">Конец</div>
+      <input class="t-input" id="inpEnd" value="23:27" onchange="saveTimes()">
+
+      <!-- Сакура для Дрейка (увеличивается при удержании) -->
+      <svg id="sakuraSticker" class="sticker" viewBox="0 0 64 64">
+        <circle cx="32" cy="18" r="10" fill="#ffb7d5" stroke="#d64582" stroke-width="2"/>
+        <circle cx="45" cy="28" r="10" fill="#ffb7d5" stroke="#d64582" stroke-width="2"/>
